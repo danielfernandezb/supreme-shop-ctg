@@ -143,3 +143,7 @@ body {font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
 .quickbrand{justify-content:center}
 .quickbrand img,.quickbrand span[aria-hidden]{display:none}
 .quickbrand span:last-child{margin-left:0}
+
+/* Color del nombre de la tienda en el encabezado. */
+.header .wordmark{color:#C71717}
+.header .wordmark small{color:var(--ink)}

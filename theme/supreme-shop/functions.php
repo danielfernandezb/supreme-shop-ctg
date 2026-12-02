@@ -76,6 +76,7 @@ function supreme_template($file, $category = null) {
     }, $html);
     $html = str_replace('assets/', esc_url(get_template_directory_uri() . '/assets/'), $html);
     $html = str_replace('/assets/supreme.js"', '/assets/supreme.js?v=' . filemtime(get_template_directory() . '/assets/supreme.js') . '"', $html);
+    $html = str_replace('/assets/supreme.css"', '/assets/supreme.css?v=' . filemtime(get_template_directory() . '/assets/supreme.css') . '"', $html);
     if (function_exists('wc_get_products')) {
         $collections = get_terms(array('taxonomy' => 'product_cat', 'hide_empty' => true));
         $links = '';
