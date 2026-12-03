@@ -39,6 +39,15 @@ function supreme_card($product) {
             <h3><?php echo esc_html($product->get_name()); ?></h3>
             <p><?php echo $size ? esc_html('EU ' . $size) . ' · ' : ''; ?><?php echo wp_kses_post($price); ?></p><p class="stock-note"><?php echo $product->is_in_stock() ? 'Disponible' : 'Agotado'; ?></p>
         </div><a class="roundarrow" href="<?php echo $url; ?>" aria-label="<?php echo esc_attr('Ver ' . $product->get_name()); ?>">↗</a></div>
+        <div class="supreme-card-buy">
+        <?php if ($product->is_purchasable() && $product->is_in_stock() && $product->is_type('simple')) { ?>
+            <a href="<?php echo esc_url($product->add_to_cart_url()); ?>" class="button product_type_simple add_to_cart_button ajax_add_to_cart" data-quantity="1" data-product_id="<?php echo esc_attr($product->get_id()); ?>" data-product_sku="<?php echo esc_attr($product->get_sku()); ?>" aria-label="<?php echo esc_attr('Añadir ' . $product->get_name() . ($size ? ', talla EU ' . $size : '') . ' al carrito'); ?>" rel="nofollow">Añadir al carrito</a>
+        <?php } elseif (!$product->is_in_stock()) { ?>
+            <span class="supreme-sold-out">Agotado</span>
+        <?php } else { ?>
+            <a class="button" href="<?php echo $url; ?>">Ver opciones</a>
+        <?php } ?>
+        </div>
     </article>
     <?php return ob_get_clean();
 }
@@ -144,9 +153,42 @@ function supreme_template($file, $category = null) {
         }
         $html = str_replace('</head>', '<style>#catalogo[data-limit="10"] .grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}#catalogo[data-limit="10"] .cardinfo{padding:14px;gap:8px}#catalogo[data-limit="10"] .card h3{font-size:14px;line-height:1.3}@media(max-width:1024px){#catalogo[data-limit="10"] .grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:600px){#catalogo[data-limit="10"] .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#catalogo[data-limit="10"] .cardinfo{padding:12px}}</style></head>', $html);
     }
+    if (function_exists('WC')) {
+        $tools = '<div class="navtools">' . supreme_cart_link() . '<a class="supreme-checkout-link" href="' . esc_url(wc_get_checkout_url()) . '">Finalizar compra</a><a class="supreme-contact-link" href="https://wa.link/17k3kw" target="_blank" rel="noopener">Hablemos ↗</a></div>';
+        $html = preg_replace_callback('/<div class="navtools">.*?<\/div>/s', function () use ($tools) { return $tools; }, $html, 1);
+    }
+    $credit = '<span class="supreme-site-credit">Powered by Ing. Daniel Fernandez</span>';
+    $html = preg_replace_callback('/(<div class="footerbottom">)(.*?)(<\/div>)/s', function ($match) use ($credit) {
+        return $match[1] . $match[2] . (strpos($match[2], 'supreme-site-credit') === false ? $credit : '') . $match[3];
+    }, $html, 1);
     return $html;
 }
 
+function supreme_cart_link() {
+    $count = function_exists('WC') && WC()->cart ? WC()->cart->get_cart_contents_count() : 0;
+    return '<a class="supreme-cart-link" href="' . esc_url(wc_get_cart_url()) . '" aria-label="' . esc_attr('Ver carrito: ' . $count . ' productos') . '"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 3h2l2 13h12l2-9H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg><span>Carrito</span><span class="supreme-cart-count">' . esc_html($count) . '</span></a>';
+}
+
+add_action('wp_enqueue_scripts', function () {
+    if (!function_exists('WC')) { return; }
+    wp_enqueue_script('wc-add-to-cart');
+    $refresh_url = wp_json_encode(WC_AJAX::get_endpoint('get_refreshed_fragments'));
+    wp_add_inline_script('wc-add-to-cart', 'jQuery(function($){var timer;function refreshCart(){ $.post(' . $refresh_url . ',function(data){if(data&&data.fragments&&data.fragments["a.supreme-cart-link"]){$("a.supreme-cart-link").replaceWith(data.fragments["a.supreme-cart-link"]);}});}var area=document.querySelector(".supreme-commerce");if(area&&document.body.classList.contains("woocommerce-cart")){new MutationObserver(function(){clearTimeout(timer);timer=setTimeout(refreshCart,400);}).observe(area,{childList:true,subtree:true});refreshCart();}});');
+
+    wp_enqueue_script('wc-cart-fragments');
+    wp_add_inline_script('wc-cart-fragments', 'jQuery(function($){$(document.body).trigger("wc_fragment_refresh");document.addEventListener("wc-blocks_removed_from_cart",function(){$(document.body).trigger("wc_fragment_refresh");});document.addEventListener("wc-blocks_added_to_cart",function(){$(document.body).trigger("wc_fragment_refresh");});});');
+});
+
+add_filter('woocommerce_add_to_cart_fragments', function ($fragments) {
+    $fragments['a.supreme-cart-link'] = supreme_cart_link();
+    return $fragments;
+});
+
+add_filter('woocommerce_get_item_data', function ($data, $cart_item) {
+    $size = $cart_item['data']->get_attribute('Talla EU');
+    if ($size) { $data[] = array('key' => 'Talla EU', 'value' => $size); }
+    return $data;
+}, 10, 2);
 
 function supreme_collection_banner($slug, $label) {
     $products = wc_get_products(array('status' => 'publish', 'category' => array($slug), 'limit' => 1, 'orderby' => 'menu_order', 'order' => 'ASC'));
