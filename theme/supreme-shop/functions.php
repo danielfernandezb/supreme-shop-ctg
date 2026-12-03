@@ -74,6 +74,20 @@ function supreme_template($file, $category = null) {
         $id = function_exists('wc_get_product_id_by_sku') ? wc_get_product_id_by_sku($match[1]) : 0;
         return esc_url($id ? get_permalink($id) : home_url('/#catalogo'));
     }, $html);
+    // Resolve banner uploads against the current domain after a hosting migration.
+    $html = preg_replace_callback('#https?://[a-z0-9-]+\.hostingersite\.com(/wp-content/uploads/[^"\s]+)#i', function ($match) {
+        return esc_url(home_url($match[1]));
+    }, $html);
+    // Use WooCommerce media for collection banners instead of theme asset copies.
+    if (function_exists('wc_get_products')) {
+        $html = preg_replace_callback('/(<a class="brandvisual"[^>]*aria-label="Ver colección ([^"]+)"[^>]*>)<img[^>]*>/u', function ($match) {
+            $term = get_term_by('name', html_entity_decode($match[2], ENT_QUOTES, 'UTF-8'), 'product_cat');
+            if (!$term || is_wp_error($term)) { return $match[0]; }
+            $products = wc_get_products(array('status' => 'publish', 'category' => array($term->slug), 'limit' => 1, 'orderby' => 'menu_order', 'order' => 'ASC'));
+            if (!$products || !$products[0]->get_image_id()) { return $match[0]; }
+            return $match[1] . $products[0]->get_image('large', array('alt' => 'Colección ' . $term->name, 'loading' => 'lazy'));
+        }, $html);
+    }
     $html = str_replace('assets/', esc_url(get_template_directory_uri() . '/assets/'), $html);
     $html = str_replace('/assets/supreme.js"', '/assets/supreme.js?v=' . filemtime(get_template_directory() . '/assets/supreme.js') . '"', $html);
     $html = str_replace('/assets/supreme.css"', '/assets/supreme.css?v=' . filemtime(get_template_directory() . '/assets/supreme.css') . '"', $html);
